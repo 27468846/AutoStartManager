@@ -1,0 +1,55 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install SDK components
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Decode keystore
+        run: base64 -d keystore/as.jks.b64 > keystore/as.jks
+
+      - name: Build
+        run: |
+          chmod +x build.sh
+          ./build.sh
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: dist/*.apk
+
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v3.0
+          name: v3.0
+          body: |
+            自启动管理 v3.0
+
+            - 三标签：自启动管理 / 运行中 / 后台策略
+            - 后台策略三档 + 禁用，受限含 standby bucket + 四个 appops + 立即停止
+            - 自启动页支持显示隐藏、批量屏蔽与还原；屏蔽后不再从列表消失
+          files: dist/*.apk
+          generate_release_notes: false
