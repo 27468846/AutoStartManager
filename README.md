@@ -4,6 +4,10 @@
 
 为努比亚 Z50U（NX712J / Android 14）适配，其它 AOSP 系机器同样可用。
 
+## 下载
+
+到 [Releases](https://github.com/27468846/AutoStartManager/releases) 下载 `AutoStartManager-3.0.apk`（versionCode 21，已签名，可直接覆盖升级）。
+
 ## 三个功能页
 
 1. **自启动管理**：扫描所有注册了开机广播（BOOT_COMPLETED / LOCKED_BOOT_COMPLETED / QUICKBOOT_POWERON）的应用，勾选即屏蔽；支持「推荐屏蔽」（内置 16 条厂商推广类包名）、「全部还原」；系统关键组件默认锁定隐藏，可点「显示隐藏」查看。
@@ -52,6 +56,8 @@ export JAVA_HOME=/path/to/jdk-17
 产物在 `dist/`。签名用 `keystore/as.jks`（由 `keystore/as.jks.b64` 解码），alias `key`，口令 `as123456`。
 
 > 这个 keystore 是公开的，只用于保证「同签名可覆盖升级」，不提供任何安全保证。
+
+仓库自带 GitHub Actions：push 到 main 会构建并上传 artifact，打 `v*` tag 才会创建 Release 并挂上 APK。
 
 ## 目录结构
 
