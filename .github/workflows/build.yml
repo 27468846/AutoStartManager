@@ -12,7 +12,6 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    if: "!contains(github.event.head_commit.message, '[skip ci]')"
     steps:
       - uses: actions/checkout@v4
 
@@ -21,60 +20,41 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Probe SDK
-        run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-          ls "$ANDROID_HOME/build-tools" 2>/dev/null || true
-          ls "$ANDROID_HOME/platforms" 2>/dev/null || true
-
       - name: Ensure SDK components
         run: |
           SM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n1)
-          echo "sdkmanager=$SM"
           if [ -n "$SM" ]; then
             yes | "$SM" --licenses > /dev/null 2>&1 || true
             "$SM" "platforms;android-34" "build-tools;34.0.0" > /dev/null 2>&1 || true
           fi
-          ls "$ANDROID_HOME/build-tools" || true
+          ls "$ANDROID_HOME/build-tools"
 
       - name: Decode keystore
-        run: |
-          base64 -d keystore/as.jks.b64 > keystore/as.jks
-          ls -l keystore/as.jks
+        run: base64 -d keystore/as.jks.b64 > keystore/as.jks
 
       - name: Build
         run: |
           chmod +x build.sh
-          ./build.sh > build.log 2>&1; RC=$?
-          tail -c 6000 build.log
-          exit $RC
+          ./build.sh
+          ls -l dist
 
       - name: Upload artifact
-        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: apk
           path: dist/*.apk
 
       - name: Publish release
-        if: success() && github.ref == 'refs/heads/main'
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.0
-          name: v3.0
-          body: |
-            自启动管理 v3.0
-
-            - 三标签：自启动管理 / 运行中 / 后台策略
-            - 后台策略三档 + 禁用，受限含 standby bucket + 四个 appops + 立即停止
-            - 自启动页支持显示隐藏、批量屏蔽与还原；屏蔽后不再从列表消失
+          name: ${{ github.ref_name }}
           files: dist/*.apk
 
       - name: Save log
-        if: always()
+        if: failure()
         run: |
-          [ -f build.log ] || echo "no build.log" > build.log
+          ./build.sh > build.log 2>&1 || true
           cp build.log ci-log.txt
           git add -f ci-log.txt
           git -c user.name=27468846 -c user.email=125295920+27468846@users.noreply.github.com commit -m "ci: log [skip ci]" || true
