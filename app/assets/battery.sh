@@ -1,12 +1,22 @@
 #!/system/bin/sh
-# 读/写后台策略：无参数=输出所有第三方应用状态；set <pkg> un|opt|res|dis|ena
 D=$(dumpsys deviceidle whitelist 2>/dev/null)
 NL='
 '
 G="$NL$(pm list packages -d 2>/dev/null | sed 's/^package://')$NL"
+if [ "$1" = enall ]; then
+  n=0
+  for p in $(pm list packages -3 -d 2>/dev/null | sed 's/^package://'); do
+    pm enable --user 0 "$p" >/dev/null 2>&1
+    n=$((n+1))
+  done
+  echo "OK $n"
+  exit 0
+fi
 if [ "$1" = set ]; then
   p="$2"
   s="$3"
+  case "$s" in
+  un|opt|res|"") pm enable --user 0 "$p" >/dev/null 2>&1 ;; esac
   case "$s" in
   dis)
     cmd deviceidle whitelist "-$p" >/dev/null 2>&1
@@ -20,6 +30,12 @@ if [ "$1" = set ]; then
     ;;
   ena)
     pm enable --user 0 "$p" >/dev/null 2>&1
+    cmd deviceidle whitelist "-$p" >/dev/null 2>&1
+    cmd appops set "$p" RUN_IN_BACKGROUND default >/dev/null 2>&1
+    cmd appops set "$p" RUN_ANY_IN_BACKGROUND default >/dev/null 2>&1
+    cmd appops set "$p" START_FOREGROUND default >/dev/null 2>&1
+    cmd appops set "$p" BOOT_COMPLETED default >/dev/null 2>&1
+    am set-standby-bucket "$p" active >/dev/null 2>&1
     ;;
   un)
     cmd deviceidle whitelist "+$p" >/dev/null 2>&1
