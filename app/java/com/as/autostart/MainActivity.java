@@ -340,6 +340,10 @@ public class MainActivity extends Activity {
 
         bShow.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                if (mode == 2) {
+                    enableAll();
+                    return;
+                }
                 showLocked = !showLocked;
                 bShow.setText(showLocked ? "收起隐藏" : "显示隐藏");
                 filter(search.getText().toString());
@@ -358,8 +362,8 @@ public class MainActivity extends Activity {
         tab3.setTextColor(m == 2 ? 0xFFFFFFFF : 0xFF8A94A6);
         actionRow.setVisibility(View.VISIBLE);
         title.setText(m == 0 ? "自启动管理" : m == 1 ? "运行中应用" : "后台策略");
-        bShow.setVisibility(m == 0 ? View.VISIBLE : View.GONE);
-        bShow.setText(showLocked ? "收起隐藏" : "显示隐藏");
+        bShow.setVisibility(m == 1 ? View.GONE : View.VISIBLE);
+        bShow.setText(m == 2 ? "全部解禁" : (showLocked ? "收起隐藏" : "显示隐藏"));
         if (m == 0) {
             bAuto.setText("推荐屏蔽");
             bReset.setText("全部还原");
@@ -564,12 +568,13 @@ public class MainActivity extends Activity {
             if (!pkg.matches("[A-Za-z][A-Za-z0-9_.]*")) continue;
             if (pkg.equals(getPackageName())) continue;
             if (!seen.add(pkg)) continue;
-            if (!launchable.contains(pkg) && !"dis".equals(st)) continue;
+            boolean dis = "dis".equals(st);
+            if (!launchable.contains(pkg) && !dis) continue;
             try {
-                ApplicationInfo ai = pm.getApplicationInfo(pkg, PackageManager.MATCH_DISABLED_COMPONENTS);
-                if ((ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0) continue;
+                ApplicationInfo ai = pm.getApplicationInfo(pkg, PackageManager.MATCH_DISABLED_COMPONENTS | PackageManager.MATCH_UNINSTALLED_PACKAGES);
+                if (!dis && (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0) continue;
             } catch (Exception e) {
-                continue;
+                if (!dis) continue;
             }
             BItem bi = new BItem();
             bi.pkg = pkg;
@@ -591,7 +596,7 @@ public class MainActivity extends Activity {
         batteryReady = true;
         runOnUiThread(new Runnable() {
             public void run() {
-                if (mode == 1) filter(search.getText().toString());
+                if (mode == 2) filter(search.getText().toString());
                 updateTip();
             }
         });
@@ -786,7 +791,40 @@ public class MainActivity extends Activity {
         });
     }
 
+    void enableAll() {
+        final int cnt;
+        synchronized (ball) {
+            int c = 0;
+            for (BItem b : ball) if ("dis".equals(b.state)) c++;
+            cnt = c;
+        }
+        new AlertDialog.Builder(this)
+            .setTitle("解除全部禁用？")
+            .setMessage(cnt > 0 ? "列表里 " + cnt + " 个被禁用的应用会恢复（pm enable），appops 与 standby bucket 一并回到默认。"
+                    : "列表里没看到禁用项，将直接把系统里所有被禁用的第三方应用恢复。")
+            .setPositiveButton("解禁", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) { batchBattery("enall"); }
+            })
+            .setNegativeButton("取消", null)
+            .show();
+    }
+
     void batchBattery(final String st) {
+        if ("enall".equals(st)) {
+            tip.setText("正在解除全部禁用…");
+            ex.execute(new Runnable() {
+                public void run() {
+                    root.run("sh '" + dir + "/battery.sh' enall");
+                    runOnUiThread(new Runnable() {
+                        public void run() {
+                            Toast.makeText(MainActivity.this, "已解除全部禁用", Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                    loadBattery();
+                }
+            });
+            return;
+        }
         final ArrayList<String> pk = new ArrayList<>();
         synchronized (ball) {
             for (BItem b : ball) pk.add(b.pkg);
@@ -817,6 +855,7 @@ public class MainActivity extends Activity {
         ex.execute(new Runnable() {
             public void run() {
                 root.run("sh '" + dir + "/battery.sh' set " + q(it.pkg) + " " + st);
+                loadBattery();
                 runOnUiThread(new Runnable() {
                     public void run() {
                         updateTip();
@@ -831,6 +870,7 @@ public class MainActivity extends Activity {
         if ("un".equals(s)) return "无限制";
         if ("res".equals(s)) return "受限";
         if ("dis".equals(s)) return "禁用";
+        if ("ena".equals(s)) return "解禁";
         return "智能";
     }
 
@@ -844,7 +884,7 @@ public class MainActivity extends Activity {
     void batteryDialog(final BItem it) {
         boolean off = "dis".equals(it.state);
         final String[] names = {"无限制（可后台常驻）", "智能（系统自动优化）", "受限（持久禁后台 + 立即停止）",
-                off ? "启用（解除禁用）" : "禁用（彻底不让它运行）"};
+                off ? "解禁（恢复默认，可再次启动）" : "禁用（彻底不让它运行）"};
         final String[] keys = {"un", "opt", "res", off ? "ena" : "dis"};
         int cur = 1;
         if ("un".equals(it.state)) cur = 0;
@@ -866,7 +906,7 @@ public class MainActivity extends Activity {
     void confirmDisable(final BItem it) {
         new AlertDialog.Builder(this)
             .setTitle("禁用 " + it.label + "？")
-            .setMessage("禁用后桌面图标消失、通知收不到、任何广播都拉不起来。\n想恢复就在本页点它，选「启用」。")
+            .setMessage("禁用后桌面图标消失、通知收不到、任何广播都拉不起来。\n恢复：在本页点它选「解禁」，或点上方「全部解禁」。")
             .setPositiveButton("禁用", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
                     setBattery(it, "dis");
