@@ -1,1 +1,0 @@
-AndroidManifest.xml:6: error: no element found.
