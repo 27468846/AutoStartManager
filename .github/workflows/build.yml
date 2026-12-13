@@ -12,6 +12,7 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
     steps:
       - uses: actions/checkout@v4
 
@@ -23,24 +24,32 @@ jobs:
       - uses: android-actions/setup-android@v3
 
       - name: Install SDK components
-        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+        run: yes | sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
       - name: Decode keystore
-        run: base64 -d keystore/as.jks.b64 > keystore/as.jks
+        run: |
+          base64 -d keystore/as.jks.b64 > keystore/as.jks
+          ls -l keystore/as.jks
 
       - name: Build
         run: |
           chmod +x build.sh
-          ./build.sh
+          set -o pipefail
+          ./build.sh 2>&1 | tee build.log
+
+      - name: Show log
+        if: always()
+        run: tail -c 4000 build.log || true
 
       - name: Upload artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: apk
           path: dist/*.apk
 
       - name: Publish release
-        if: github.ref == 'refs/heads/main'
+        if: success() && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v3.0
@@ -52,4 +61,13 @@ jobs:
             - 后台策略三档 + 禁用，受限含 standby bucket + 四个 appops + 立即停止
             - 自启动页支持显示隐藏、批量屏蔽与还原；屏蔽后不再从列表消失
           files: dist/*.apk
-          generate_release_notes: false
+
+      - name: Commit build log
+        if: failure()
+        run: |
+          git config user.name "27468846"
+          git config user.email "125295920+27468846@users.noreply.github.com"
+          cp build.log build.log.txt || true
+          git add build.log.txt
+          git commit -m "ci: build log [skip ci]" || true
+          git push || true
