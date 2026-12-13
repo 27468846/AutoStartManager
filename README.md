@@ -6,13 +6,21 @@
 
 ## 下载
 
-到 [Releases](https://github.com/27468846/AutoStartManager/releases) 下载 `AutoStartManager-3.0.apk`（versionCode 21，已签名，可直接覆盖升级）。
+到 [Releases](https://github.com/27468846/AutoStartManager/releases) 下载最新 `AutoStartManager-*.apk`（已签名，可直接覆盖升级）。
 
 ## 三个功能页
 
-1. **自启动管理**：扫描所有注册了开机广播（BOOT_COMPLETED / LOCKED_BOOT_COMPLETED / QUICKBOOT_POWERON）的应用，勾选即屏蔽；支持「推荐屏蔽」（内置 16 条厂商推广类包名）、「全部还原」；系统关键组件默认锁定隐藏，可点「显示隐藏」查看。
+1. **自启动管理**：扫描所有注册了开机广播（BOOT_COMPLETED / LOCKED_BOOT_COMPLETED / QUICKBOOT_POWERON）的应用，点一行即屏蔽；支持「推荐屏蔽」（内置 16 条厂商推广类包名）、「全部还原」；系统关键组件默认锁定隐藏，可点「显示隐藏」查看。
 2. **运行中应用**：读当前进程，与已安装第三方应用取交集，勾选后一键 `am force-stop`。
-3. **后台策略**：无限制 / 智能 / 受限 / 禁用 四档。
+3. **后台策略**：无限制 / 智能 / 受限 / 禁用 四档；顶部还有「全部智能」「全部受限」「全部解禁」。
+
+## 禁用与解禁
+
+- **禁用**：`pm disable-user --user 0 <pkg>`，图标消失、通知收不到、任何广播都拉不起来。
+- **解禁**：在该应用上点一次 → 选「解禁（恢复默认，可再次启动）」，等价于 `pm enable --user 0 <pkg>` + 四个 appops 回 default + bucket 回 active。
+- **批量解禁**：后台策略页顶部「全部解禁」，遍历 `pm list packages -3 -d` 逐个 `pm enable`。
+- 被禁用的应用**不会从列表里消失**（包括系统预装的），仍以红色「禁用」标签留在列表中，随时可点回来。
+- 选「无限制 / 智能 / 受限」时也会先 `pm enable` 一次，避免卡在禁用态。
 
 ## 原理（全部是系统命令，改完持久生效）
 
@@ -24,6 +32,7 @@
 | 智能 | 同上全部 default，bucket 回 active |
 | 受限 | 白名单移除 + 四个 appops 全部 ignore + `am set-standby-bucket <pkg> restricted` + `am force-stop <pkg>` |
 | 禁用 | `pm disable-user --user 0 <pkg>` |
+| 解禁 | `pm enable --user 0 <pkg>` + 四个 appops default + bucket active |
 | 停止进程 | `am force-stop <pkg>` |
 
 状态读取：`pm list packages -d`（禁用）→ `dumpsys deviceidle whitelist`（无限制）→ `am get-standby-bucket`（40/45/50 视为受限，5/exempted 视为无限制）→ `cmd appops get <pkg> RUN_IN_BACKGROUND` 兜底。
@@ -33,7 +42,7 @@
 - **受限不等于「划掉就死」**：appops ignore 只拦新的后台启动，不终止已运行进程，所以受限时会顺手 force-stop 一次；之后被厂商推送或关联启动拉起属于另一层机制。
 - 努比亚自带的「设置 → 电池 → 应用管理」（自启动 / 关联启动 / 后台运行）是独立的一套策略，与本工具取更严格者。两边都关才真正趴着。
 - 屏蔽会把应用的开机接收器逐个 `pm disable`，之后 `query-receivers` 扫不到它 —— 应用靠本地 `off.txt` 记录补回列表，不会丢。
-- 禁用会让桌面图标消失、通知收不到，恢复在「后台策略」页里点该应用选「启用」。
+- 禁用会让桌面图标消失、通知收不到，恢复见上面「禁用与解禁」。
 
 ## 安装
 
@@ -57,7 +66,7 @@ export JAVA_HOME=/path/to/jdk-17
 
 > 这个 keystore 是公开的，只用于保证「同签名可覆盖升级」，不提供任何安全保证。
 
-仓库自带 GitHub Actions：push 到 main 会构建并上传 artifact，打 `v*` tag 才会创建 Release 并挂上 APK。
+仓库自带 GitHub Actions：push 到 main 会构建、上传 artifact，并按 `build.sh` 里的 `VERSION_NAME` 自动创建 `vX.Y` Release 挂上 APK。
 
 ## 目录结构
 
@@ -66,7 +75,7 @@ app/AndroidManifest.xml
 app/res/drawable/ic_launcher.xml
 app/assets/scan.sh       # 扫开机接收器（query-receivers 主路 + dumpsys 回退）
 app/assets/apply.sh      # 开关自启动
-app/assets/battery.sh    # 读/写后台策略
+app/assets/battery.sh    # 读/写后台策略，set / enall 两个入口
 app/assets/run.sh        # 列当前进程
 app/java/com/as/autostart/MainActivity.java   # 全部界面与逻辑
 build.sh

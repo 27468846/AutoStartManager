@@ -44,11 +44,21 @@ jobs:
           name: apk
           path: dist/*.apk
 
+      - name: Version
+        id: ver
+        run: echo "name=$(sed -n 's/^VERSION_NAME=//p' build.sh)" >> "$GITHUB_OUTPUT"
+
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: ${{ github.ref_name }}
+          tag_name: v${{ steps.ver.outputs.name }}
+          name: v${{ steps.ver.outputs.name }}
+          body: |
+            自启动管理 v${{ steps.ver.outputs.name }}
+
+            三标签：自启动管理 / 运行中 / 后台策略；“禁用”后可在同一页选“解禁”，或用“全部解禁”一键恢复。
+            详细说明见 README。
           files: dist/*.apk
 
       - name: Save log
