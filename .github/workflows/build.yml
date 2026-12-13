@@ -21,10 +21,22 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      - name: Probe SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          ls "$ANDROID_HOME/build-tools" 2>/dev/null || true
+          ls "$ANDROID_HOME/platforms" 2>/dev/null || true
 
-      - name: Install SDK components
-        run: yes | sdkmanager "platforms;android-34" "build-tools;34.0.0"
+      - name: Ensure SDK components
+        run: |
+          SM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n1)
+          echo "sdkmanager=$SM"
+          if [ -n "$SM" ]; then
+            yes | "$SM" --licenses > /dev/null 2>&1 || true
+            "$SM" "platforms;android-34" "build-tools;34.0.0" > /dev/null 2>&1 || true
+          fi
+          ls "$ANDROID_HOME/build-tools" || true
 
       - name: Decode keystore
         run: |
@@ -34,12 +46,9 @@ jobs:
       - name: Build
         run: |
           chmod +x build.sh
-          set -o pipefail
-          ./build.sh 2>&1 | tee build.log
-
-      - name: Show log
-        if: always()
-        run: tail -c 4000 build.log || true
+          ./build.sh > build.log 2>&1; RC=$?
+          tail -c 6000 build.log
+          exit $RC
 
       - name: Upload artifact
         if: success()
@@ -62,12 +71,11 @@ jobs:
             - 自启动页支持显示隐藏、批量屏蔽与还原；屏蔽后不再从列表消失
           files: dist/*.apk
 
-      - name: Commit build log
-        if: failure()
+      - name: Save log
+        if: always()
         run: |
-          git config user.name "27468846"
-          git config user.email "125295920+27468846@users.noreply.github.com"
-          cp build.log build.log.txt || true
-          git add build.log.txt
-          git commit -m "ci: build log [skip ci]" || true
+          [ -f build.log ] || echo "no build.log" > build.log
+          cp build.log ci-log.txt
+          git add -f ci-log.txt
+          git -c user.name=27468846 -c user.email=125295920+27468846@users.noreply.github.com commit -m "ci: log [skip ci]" || true
           git push || true
