@@ -1,2 +1,75 @@
-# AutoStartManager
-努比亚/Android 自启动管理 + 运行中进程管理 + 后台策略（root，纯 shell 无第三方依赖）
+# 自启动管理 AutoStartManager
+
+安卓系统级「自启动 / 运行中进程 / 后台策略」三合一管理工具。纯 shell 调用系统命令，不依赖 Xposed、不用 Magisk 模块，只要 root。
+
+为努比亚 Z50U（NX712J / Android 14）适配，其它 AOSP 系机器同样可用。
+
+## 三个功能页
+
+1. **自启动管理**：扫描所有注册了开机广播（BOOT_COMPLETED / LOCKED_BOOT_COMPLETED / QUICKBOOT_POWERON）的应用，勾选即屏蔽；支持「推荐屏蔽」（内置 16 条厂商推广类包名）、「全部还原」；系统关键组件默认锁定隐藏，可点「显示隐藏」查看。
+2. **运行中应用**：读当前进程，与已安装第三方应用取交集，勾选后一键 `am force-stop`。
+3. **后台策略**：无限制 / 智能 / 受限 / 禁用 四档。
+
+## 原理（全部是系统命令，改完持久生效）
+
+| 动作 | 实际执行的命令 |
+| --- | --- |
+| 屏蔽自启动 | `cmd appops set <pkg> BOOT_COMPLETED ignore` + `pm disable --user 0 <comp>`（逐个禁用开机接收器）+ `am force-stop <pkg>` |
+| 恢复自启动 | `cmd appops set <pkg> BOOT_COMPLETED default` + `pm enable --user 0 <comp>` |
+| 无限制 | `cmd deviceidle whitelist +<pkg>` + appops `RUN_IN_BACKGROUND` / `RUN_ANY_IN_BACKGROUND` / `START_FOREGROUND` / `BOOT_COMPLETED` allow + `am set-standby-bucket <pkg> active` |
+| 智能 | 同上全部 default，bucket 回 active |
+| 受限 | 白名单移除 + 四个 appops 全部 ignore + `am set-standby-bucket <pkg> restricted` + `am force-stop <pkg>` |
+| 禁用 | `pm disable-user --user 0 <pkg>` |
+| 停止进程 | `am force-stop <pkg>` |
+
+状态读取：`pm list packages -d`（禁用）→ `dumpsys deviceidle whitelist`（无限制）→ `am get-standby-bucket`（40/45/50 视为受限，5/exempted 视为无限制）→ `cmd appops get <pkg> RUN_IN_BACKGROUND` 兜底。
+
+## 已知边界
+
+- **受限不等于「划掉就死」**：appops ignore 只拦新的后台启动，不终止已运行进程，所以受限时会顺手 force-stop 一次；之后被厂商推送或关联启动拉起属于另一层机制。
+- 努比亚自带的「设置 → 电池 → 应用管理」（自启动 / 关联启动 / 后台运行）是独立的一套策略，与本工具取更严格者。两边都关才真正趴着。
+- 屏蔽会把应用的开机接收器逐个 `pm disable`，之后 `query-receivers` 扫不到它 —— 应用靠本地 `off.txt` 记录补回列表，不会丢。
+- 禁用会让桌面图标消失、通知收不到，恢复在「后台策略」页里点该应用选「启用」。
+
+## 安装
+
+1. 手机已 root（KernelSU / Magisk 均可）。
+2. 下载 Releases 里的 APK 安装。
+3. 首次启动授予 root 权限。
+
+> 从旧版本升级请直接覆盖安装（同一签名）。签名不同的包需先卸载，卸载会清掉 `off.txt` 记录。
+
+## 自行构建
+
+无 Gradle，全部用手工工具链（aapt2 / javac / d8 / zipalign / apksigner）。
+
+```sh
+export ANDROID_HOME=/path/to/android-sdk   # 需 platforms;android-34 与 build-tools;34.0.0
+export JAVA_HOME=/path/to/jdk-17
+./build.sh
+```
+
+产物在 `dist/`。签名用 `keystore/as.jks`（由 `keystore/as.jks.b64` 解码），alias `key`，口令 `as123456`。
+
+> 这个 keystore 是公开的，只用于保证「同签名可覆盖升级」，不提供任何安全保证。
+
+## 目录结构
+
+```
+app/AndroidManifest.xml
+app/res/drawable/ic_launcher.xml
+app/assets/scan.sh       # 扫开机接收器（query-receivers 主路 + dumpsys 回退）
+app/assets/apply.sh      # 开关自启动
+app/assets/battery.sh    # 读/写后台策略
+app/assets/run.sh        # 列当前进程
+app/java/com/as/autostart/MainActivity.java   # 全部界面与逻辑
+build.sh
+```
+
+## 免责声明
+
+改的是系统级状态，误操作可能导致应用收不到消息、闹钟不响等。请自行确认要动的包名，作者不承担由此产生的后果。
+
+## License
+
+MIT
