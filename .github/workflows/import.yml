@@ -1,0 +1,26 @@
+name: import-source
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import MainActivity.java
+        run: |
+          F=app/java/com/as/autostart/MainActivity.java
+          if [ -f "$F" ]; then echo "already there"; exit 0; fi
+          mkdir -p "$(dirname "$F")"
+          curl -fsSL "https://aka.doubaocdn.com/s/2FfaUwYTQW" -o "$F"
+          git config user.name "27468846"
+          git config user.email "125295920+27468846@users.noreply.github.com"
+          git add "$F"
+          git commit -m "app: MainActivity 源码"
+          git push
