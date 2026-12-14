@@ -53,6 +53,29 @@ public class MainActivity extends Activity {
         "com.google.android.projection.gearhead"
     };
 
+    static final String[] PRESET_MI = {
+        "com.xiaomi.market", "com.xiaomi.mipicks", "com.xiaomi.vipaccount",
+        "com.miui.cloudservice", "com.miui.cloudbackup", "com.miui.miservice",
+        "com.miui.voiceassist", "com.xiaomi.aireco", "com.miui.greenguard",
+        "com.miui.hybrid", "com.xiaomi.mirror", "com.xiaomi.gamecenter.sdk.service",
+        "com.android.updater", "com.mi.crashcatcher",
+        "com.miui.video", "com.miui.player", "com.miui.weather2",
+        "idm.internet.download.manager.plus"
+    };
+
+    static boolean isMi() {
+        String m = (android.os.Build.MANUFACTURER + " " + android.os.Build.BRAND).toLowerCase();
+        return m.contains("xiaomi") || m.contains("redmi") || m.contains("poco");
+    }
+
+    static String[] preset() {
+        return isMi() ? PRESET_MI : PRESET;
+    }
+
+    static String presetName() {
+        return isMi() ? "小米/HyperOS" : "努比亚";
+    }
+
     static final String[] BLOCK_LOCKED = {"com.zte.floatassist", "com.zte.linkspeedup", "com.zte.aliveupdate"};
 
     static final String[] LOCK_EXACT = {
@@ -927,7 +950,7 @@ public class MainActivity extends Activity {
             for (Item it : all) {
                 if (it.off) continue;
                 boolean hit = false;
-                for (String p : PRESET) if (p.equals(it.pkg)) { hit = true; break; }
+                for (String p : preset()) if (p.equals(it.pkg)) { hit = true; break; }
                 if (!hit) for (String p : BLOCK_LOCKED) if (p.equals(it.pkg)) { hit = true; break; }
                 if (hit) target.add(it);
             }
@@ -949,7 +972,7 @@ public class MainActivity extends Activity {
             public void run() {
                 adapter.notifyDataSetChanged();
                 updateTip();
-                Toast.makeText(MainActivity.this, "已自动屏蔽 " + target.size() + " 个推荐项", Toast.LENGTH_LONG).show();
+                Toast.makeText(MainActivity.this, presetName() + " 名单自动屏蔽 " + target.size() + " 个", Toast.LENGTH_LONG).show();
             }
         });
     }
@@ -960,7 +983,7 @@ public class MainActivity extends Activity {
         synchronized (all) {
             for (Item it : all) {
                 if (it.off || it.locked) continue;
-                for (String p : PRESET) {
+                for (String p : preset()) {
                     if (p.equals(it.pkg)) {
                         target.add(it);
                         break;
@@ -969,10 +992,10 @@ public class MainActivity extends Activity {
             }
         }
         if (target.isEmpty()) {
-            Toast.makeText(this, "推荐名单里的应用都已关闭", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, presetName() + " 推荐名单里的应用都已关闭", Toast.LENGTH_SHORT).show();
             return;
         }
-        Toast.makeText(this, "正在屏蔽 " + target.size() + " 个…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "按" + presetName() + "名单屏蔽 " + target.size() + " 个…", Toast.LENGTH_SHORT).show();
         ex.execute(new Runnable() {
             public void run() {
                 for (Item it : target) {
