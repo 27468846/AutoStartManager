@@ -7,8 +7,8 @@ set -e
 
 BT="$ANDROID_HOME/build-tools/34.0.0"
 AJ="$ANDROID_HOME/platforms/android-34/android.jar"
-VERSION_CODE=22
-VERSION_NAME=3.1
+VERSION_CODE=23
+VERSION_NAME=3.2
 ROOT=$(cd "$(dirname "$0")" && pwd)
 WORK=$(mktemp -d)
 OUT="$ROOT/dist"

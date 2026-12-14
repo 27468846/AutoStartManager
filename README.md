@@ -2,7 +2,7 @@
 
 安卓系统级「自启动 / 运行中进程 / 后台策略」三合一管理工具。纯 shell 调用系统命令，不依赖 Xposed、不用 Magisk 模块，只要 root。
 
-为努比亚 Z50U（NX712J / Android 14）适配，其它 AOSP 系机器同样可用。
+为努比亚 Z50U（NX712J / Android 14）与红米（MIUI / HyperOS，联发科平台）适配，其它 AOSP 系机器同样可用。
 
 ## 下载
 
@@ -10,9 +10,25 @@
 
 ## 三个功能页
 
-1. **自启动管理**：扫描所有注册了开机广播（BOOT_COMPLETED / LOCKED_BOOT_COMPLETED / QUICKBOOT_POWERON）的应用，点一行即屏蔽；支持「推荐屏蔽」（内置 16 条厂商推广类包名）、「全部还原」；系统关键组件默认锁定隐藏，可点「显示隐藏」查看。
+1. **自启动管理**：扫描所有注册了开机广播（BOOT_COMPLETED / LOCKED_BOOT_COMPLETED / QUICKBOOT_POWERON）的应用，点一行即屏蔽；支持「推荐屏蔽」、「全部还原」；系统关键组件默认锁定隐藏，可点「显示隐藏」查看。
 2. **运行中应用**：读当前进程，与已安装第三方应用取交集，勾选后一键 `am force-stop`。
 3. **后台策略**：无限制 / 智能 / 受限 / 禁用 四档；顶部还有「全部智能」「全部受限」「全部解禁」。
+
+## 推荐屏蔽名单
+
+按系统品牌自动选名单（`Build.MANUFACTURER` / `Build.BRAND` 命中 xiaomi / redmi / poco 即用小米套，否则用努比亚套）。
+
+### 小米 / HyperOS
+
+`com.xiaomi.market`（应用商店）、`com.xiaomi.mipicks`、`com.xiaomi.vipaccount`（小米社区）、`com.miui.cloudservice`（小米云服务）、`com.miui.cloudbackup`（云备份）、`com.miui.miservice`（服务与反馈）、`com.miui.voiceassist`（小爱同学）、`com.xiaomi.aireco`（小爱建议）、`com.miui.greenguard`（家人守护）、`com.miui.hybrid`（快应用框架）、`com.xiaomi.mirror`（MIUI+）、`com.xiaomi.gamecenter.sdk.service`（游戏服务）、`com.android.updater`（系统更新）、`com.mi.crashcatcher`（闪退猎手）、`com.miui.video`、`com.miui.player`、`com.miui.weather2`、`idm.internet.download.manager.plus`。
+
+### 努比亚 / 中兴
+
+`com.chaozh.iReaderNubia`、`com.duitang.main`、`com.xayah.databackup.premium`、`idm.internet.download.manager.plus`、`cn.zte.aftersale`、`com.android.aftersaleservice`、`com.zte.analytics`、`com.zte.cn.zteshare`、`zte.com.market`、`com.zte.mifavor.weather`、`com.zte.smarthome`、`com.zte.mifavor.variablewidget`、`com.nubia.touping`、`com.nubia.healthy`、`cn.nubia.filebrowser`、`com.google.android.projection.gearhead`。
+
+### 小米上千万别关的
+
+`com.xiaomi.xmsf`（推送/服务框架，关掉通知全挂）、`com.miui.securitycenter`（手机管家）、`com.miui.notification`（通知管理）、`com.android.mms`（短信）、`com.android.deskclock`（闹钟）、`com.xiaomi.location.fused` / `com.xiaomi.metoknlp`（定位）、`com.lbe.security.miui`（权限管理）、`com.android.statementservice`（意图过滤器验证）、`com.miui.home`（桌面）、`com.android.camera`、`com.miui.gallery`。
 
 ## 禁用与解禁
 
@@ -40,7 +56,7 @@
 ## 已知边界
 
 - **受限不等于「划掉就死」**：appops ignore 只拦新的后台启动，不终止已运行进程，所以受限时会顺手 force-stop 一次；之后被厂商推送或关联启动拉起属于另一层机制。
-- 努比亚自带的「设置 → 电池 → 应用管理」（自启动 / 关联启动 / 后台运行）是独立的一套策略，与本工具取更严格者。两边都关才真正趴着。
+- MIUI / HyperOS 自带「应用设置 → 授权管理 → 自启动」与「省电策略」是独立一套，与本工具取更严格者。
 - 屏蔽会把应用的开机接收器逐个 `pm disable`，之后 `query-receivers` 扫不到它 —— 应用靠本地 `off.txt` 记录补回列表，不会丢。
 - 禁用会让桌面图标消失、通知收不到，恢复见上面「禁用与解禁」。
 
